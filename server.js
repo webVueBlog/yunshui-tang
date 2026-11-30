@@ -16,7 +16,7 @@ const REGION = process.env.REGION || 'apac';           // 本节点所在区域
 const CAP = parseInt(process.env.CAP || '120', 10);    // 每院限员
 // 全球区域表（env）：REGIONS='apac,na=https://na.example.com,eu=https://eu.example.com'
 // 缺省只有本区域；部署多节点时填各区域入口，客户端按时区自动跳最近山门
-const PUBLIC_DIR = path.join(__dirname, 'public');
+const PUBLIC_DIR = path.join(__dirname, 'docs');
 
 const ROOMS = [
   { id: 'lianhua', name: '莲花堂' },

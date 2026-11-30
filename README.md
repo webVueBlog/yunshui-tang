@@ -78,10 +78,10 @@ REGIONS='apac=https://apac.your-domain.com,na,eu=https://eu.your-domain.com' nod
 ## 技术栈
 
 - **服务端**：Node.js 原生 http + ws，单文件（`server.js`）
-  - 静态托管 `public/`
+  - 静态托管 `docs/`
   - WebSocket 房间：在场名单 / 移动（8Hz 节流）/ 动作广播 / 天灯许愿 / 全堂功德累计
   - 心跳清理僵尸连接；每 15 秒广播名单，客户端自动对账自愈
-- **客户端**：Three.js r180（本地 `public/js/vendor/three.module.js`，MIT）+ 原生 ES Modules，零构建
+- **客户端**：Three.js r180（本地 `docs/js/vendor/three.module.js`，MIT）+ 原生 ES Modules，零构建
   - 场景全程序化建模：月洞门、匾额、佛/道挂轴、楹联、香案、铜炉、烛台、木鱼、磬、蒲团阵、檐下灯笼
   - 所有贴图由 Canvas 现场绘制（木地板、远山、匾额字、挂轴字），无任何外部资源
   - 粒子特效：香烟、殿内浮尘、载愿天灯
@@ -93,19 +93,33 @@ REGIONS='apac=https://apac.your-domain.com,na,eu=https://eu.your-domain.com' nod
 
 ```
 server.js            服务端（静态 + WebSocket 房间）
-public/index.html    页面骨架 + UI + 样式
-public/js/main.js    主程序：输入/行走/动作/相机/循环
-public/js/scene.js   场景搭建与 Canvas 贴图
-public/js/avatar.js  香客角色建模与动作动画
-public/js/fx.js      烟/尘/天灯粒子
-public/js/audio.js   WebAudio 合成音效
-public/js/net.js     WebSocket 客户端（断线降级单机）
-public/js/vendor/    Three.js 0.180.0 本地依赖（three.module.js + three.core.js，MIT）
+docs/index.html    页面骨架 + UI + 样式
+docs/js/main.js    主程序：输入/行走/动作/相机/循环
+docs/js/scene.js   场景搭建与 Canvas 贴图
+docs/js/avatar.js  香客角色建模与动作动画
+docs/js/fx.js      烟/尘/天灯粒子
+docs/js/audio.js   WebAudio 合成音效
+docs/js/net.js     WebSocket 客户端（断线降级单机）
+docs/js/vendor/    Three.js 0.180.0 本地依赖（three.module.js + three.core.js，MIT）
 ```
+
+## GitHub Pages 预览（单机模式）
+
+仓库已按 Pages 要求把前端放在 `docs/`，在 **Settings → Pages** 选 `main` 分支的 `/docs` 目录即可直接预览。
+
+**能力边界**：Pages 只能托管静态文件，没有 Node 进程，因此
+
+| 在 Pages 上 | |
+|---|---|
+| 3D 禅堂场景、35 个区域切换、九种地貌与地标 | ✅ 可用 |
+| 敲木鱼 / 击磬 / 叩拜 / 静坐呼吸 / 放天灯、本地功德 | ✅ 可用 |
+| 与他人同处一堂、全堂功德、入堂风铃 | ❌ 需 Node 服务端（见下文） |
+
+客户端检测到 WebSocket 不可用会自动降级单机并显示「独坐堂中」，不会报错。
 
 ## 部署到公网
 
-**⚠️ GitHub Pages 不适用**：本项目需要常驻 Node 进程承载 WebSocket 多人同步，Pages 只能托管静态文件（打开能看到场景，但无法与人共处）。
+**⚠️ 完整多人功能需要常驻 Node 进程承载 WebSocket 同步**，Pages 不足以支撑（仅能单机预览，见上节）。
 
 仓库已内置三种部署方式。
 

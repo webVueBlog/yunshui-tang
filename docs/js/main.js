@@ -108,7 +108,7 @@ function hallQuery() {
 
 // 堂院铭牌：点击回山门换堂
 document.getElementById('hall-chip').addEventListener('click', () => {
-  location.href = '/';
+  location.href = './';
 });
 
 // 山门选区：按地理分区折叠展示全部省级行政区（含港澳台）
@@ -129,7 +129,7 @@ document.getElementById('hall-chip').addEventListener('click', () => {
     for (const r of rs) {
       const a = document.createElement('a');
       a.className = 'hall small' + (r.id === cur ? ' primary' : '');
-      a.href = `/?region=${r.id}`;
+      a.href = `./?region=${r.id}`;
       a.title = `${SCENERY[r.scenery]?.name || ''} · ${r.landmark ? r.landmark.name : SCENERY[r.scenery]?.desc || ''}`;
       a.textContent = r.name;
       box.appendChild(a);

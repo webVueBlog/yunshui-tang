@@ -9,7 +9,7 @@ COPY package*.json ./
 RUN npm ci --omit=dev
 
 COPY server.js ./
-COPY public ./public
+COPY docs ./docs
 
 # 非 root 运行；数据目录可写（merit.json 落盘位置）
 RUN mkdir -p /app/data && chown -R node:node /app
