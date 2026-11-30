@@ -1,0 +1,58 @@
+# 云水堂 · 三节点全球部署
+#
+# 架构：每个大区一个 Fly app，客户端按浏览器时区就近接入；
+#      省级堂（35 个省级行政区）统一落在「省堂枢纽」节点，保证同一省份只有一间堂。
+#
+# 首次准备（各一次）：
+#   fly apps create yunshui-tang-apac
+#   fly apps create yunshui-tang-na
+#   fly apps create yunshui-tang-eu
+#   fly volumes create yunshui_data --size 1 --region sin --app yunshui-tang-apac
+#   fly volumes create yunshui_data --size 1 --region sjc --app yunshui-tang-na
+#   fly volumes create yunshui_data --size 1 --region fra --app yunshui-tang-eu
+#
+# 部署（在仓库根目录）：
+#   fly deploy --config deploy/fly.apac.toml
+#   fly deploy --config deploy/fly.na.toml
+#   fly deploy --config deploy/fly.eu.toml
+#
+# 把三个文件里的 *.fly.dev 域名换成你的真实域名即可（REGIONS 表必须互相一致）。
+
+# ─────────────────────────────── 亚太（省堂枢纽） ───────────────────────────────
+app = "yunshui-tang-apac"
+primary_region = "sin"
+kill_signal = "SIGINT"
+kill_timeout = "5s"
+
+[build]
+  dockerfile = "../Dockerfile"
+
+[env]
+  PORT = "8923"
+  REGION = "apac"
+  PROVINCE_HUB = "apac"          # 省级堂都落在这台
+  CAP = "120"
+  MERIT_FILE = "/data/merit.json"
+  REGIONS = "apac,na=https://yunshui-tang-na.fly.dev,eu=https://yunshui-tang-eu.fly.dev"
+
+[http_service]
+  internal_port = 8923
+  force_https = true
+  auto_stop_machines = false      # 多人长连接需要常驻
+  auto_start_machines = true
+  min_machines_running = 1
+
+[[http_service.checks]]
+  interval = "30s"
+  timeout = "3s"
+  grace_period = "10s"
+  method = "GET"
+  path = "/api/regions"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"
+
+[[mounts]]
+  source = "yunshui_data"
+  destination = "/data"

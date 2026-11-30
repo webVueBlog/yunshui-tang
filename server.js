@@ -61,6 +61,8 @@ function parseRegions() {
   return out;
 }
 const REGIONS = parseRegions();
+// 省级堂枢纽：所有省份堂统一落在这个节点，避免同一省份按接入大区被拆成多个互不相通的堂
+const PROVINCE_HUB = process.env.PROVINCE_HUB || REGION;
 
 // ---------- 状态 ----------
 // 池 key：`region:room` —— 同区同堂才共处（区 = 全球大区或某省级行政区）
@@ -137,7 +139,7 @@ const server = http.createServer((req, res) => {
 
   if (url.pathname === '/api/regions') {
     res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*' });
-    res.end(JSON.stringify({ self: REGION, regions: REGIONS }));
+    res.end(JSON.stringify({ self: REGION, provinceHub: PROVINCE_HUB, regions: REGIONS }));
     return;
   }
   if (url.pathname === '/api/hall') {

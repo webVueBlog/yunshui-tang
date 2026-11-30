@@ -1,0 +1,38 @@
+# 欧洲节点 —— 部署：fly deploy --config deploy/fly.eu.toml
+app = "yunshui-tang-eu"
+primary_region = "fra"          # 法兰克福；西欧可改 lhr / ams
+kill_signal = "SIGINT"
+kill_timeout = "5s"
+
+[build]
+  dockerfile = "../Dockerfile"
+
+[env]
+  PORT = "8923"
+  REGION = "eu"
+  PROVINCE_HUB = "apac"          # 省级堂由亚太节点承载
+  CAP = "120"
+  MERIT_FILE = "/data/merit.json"
+  REGIONS = "apac=https://yunshui-tang-apac.fly.dev,na=https://yunshui-tang-na.fly.dev,eu"
+
+[http_service]
+  internal_port = 8923
+  force_https = true
+  auto_stop_machines = false
+  auto_start_machines = true
+  min_machines_running = 1
+
+[[http_service.checks]]
+  interval = "30s"
+  timeout = "3s"
+  grace_period = "10s"
+  method = "GET"
+  path = "/api/regions"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"
+
+[[mounts]]
+  source = "yunshui_data"
+  destination = "/data"

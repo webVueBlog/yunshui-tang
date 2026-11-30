@@ -32,22 +32,47 @@ npm start          # 等价于 node server.js，默认 8923 端口；可用 PORT
 
 ## 全球化部署
 
-每个区域部署一个节点，互相在环境变量里登记入口即可自动路由：
+### 两层结构：接入节点 × 省堂枢纽
+
+| 层 | 作用 | 谁是 |
+|---|---|---|
+| 接入节点（`REGION`） | 就近连接、降低长连接延迟；承载全球大区堂（亚太/北美/欧洲） | apac / na / eu … |
+| 省堂枢纽（`PROVINCE_HUB`） | 承载全部 35 个省级行政区堂 | 缺省 = 本节点 `REGION` |
+
+之所以分开：省份堂若各节点各存一份，同一省的人会按所在大区被拆成互不相通的几间堂。统一挂到省堂枢纽后，无论从哪个节点进来，广东人都在**同一间广东堂**。
+
+### 路由规则（客户端，无需 IP 库）
+
+1. 选了省级行政区 → 去 **省堂枢纽**（保留 `room`/`instance` 参数）
+2. 未选 / 选全球大区 → 按浏览器**时区**就近接入（`Asia/*、Australia/*、Pacific/* → apac`；`Europe/*、Africa/* → eu`；`America/* → na`）
+3. 同一目标只跳一次（`sessionStorage` 记录），杜绝循环
+4. 单节点部署（缺省）不跳转，只显示「已按你的时区自动接入」
+
+### 部署脚本
+
+三节点 Fly 配置已备好，见 [`deploy/`](deploy/)：
 
 ```bash
-# 亚太节点（如新加坡）
-REGION=apac PORT=80 REGIONS='apac,na=https://na.your-domain.com,eu=https://eu.your-domain.com' node server.js
-
-# 北美节点
-REGION=na PORT=80 REGIONS='apac=https://apac.your-domain.com,na,eu=https://eu.your-domain.com' node server.js
-
-# 欧洲节点
-REGION=eu PORT=80 REGIONS='apac=https://apac.your-domain.com,na=https://na.your-domain.com,eu' node server.js
+fly deploy --config deploy/fly.apac.toml   # 亚太 + 省堂枢纽
+fly deploy --config deploy/fly.na.toml     # 北美
+fly deploy --config deploy/fly.eu.toml     # 欧洲
 ```
 
-- 用户打开任一节点：浏览器时区判定最近区域 → 若不是当前节点则自动跳转（保留 room/instance 参数）
-- 单节点也能跑：缺省 `REGION=apac`，不跳转，只显示探测文案
-- 建议配 GeoDNS（如 Cloudflare 的地理路由）把 `sansa.your-domain.com` 直接解析到最近节点，连跳转都省了
+手动运行也一样：
+
+```bash
+# 亚太（同时做省堂枢纽）
+REGION=apac PROVINCE_HUB=apac \
+REGIONS='apac,na=https://na.your-domain.com,eu=https://eu.your-domain.com' node server.js
+
+# 北美（省堂仍回亚太）
+REGION=na PROVINCE_HUB=apac \
+REGIONS='apac=https://apac.your-domain.com,na,eu=https://eu.your-domain.com' node server.js
+```
+
+想让省堂离中国用户更近，只需把 `PROVINCE_HUB` 指向离大陆最近的那个节点——**改一个环境变量即可**，不用改代码。
+
+建议再配 Cloudflare GeoDNS 把主域名直接解析到最近节点，连跳转都省了。
 
 
 ## 技术栈

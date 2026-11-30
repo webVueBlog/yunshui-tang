@@ -59,26 +59,42 @@ function tzRegion() {
 (async function regionDetect() {
   const line = document.getElementById('region-line');
   const mine = tzRegion();
+  const GLOBAL_REGIONS = ['apac', 'na', 'eu', 'sa', 'af', 'me'];
   let selfRegion = mine;
   let endpoints = {};
+  let provinceHub = mine;
   try {
     const res = await fetch('/api/regions');
     const data = await res.json();
     selfRegion = data.self || mine;
     endpoints = data.regions || {};
+    provinceHub = data.provinceHub || selfRegion;
   } catch { /* 单机模式 */ }
-  // 多区域部署时：若我时区对应的山门另有入口，静默转一次（保留全部堂院/区域参数，防循环）
-  const target = endpoints[mine];
-  if (target && /^https?:\/\//.test(target) && !target.startsWith(location.origin) && !sessionStorage.getItem('yst_redirected')) {
-    sessionStorage.setItem('yst_redirected', '1');
-    location.replace(target.replace(/\/$/, '') + '/' + (location.search || ''));
-    return;
+
+  // 目标节点：省级堂 → 统一去「省堂枢纽」（否则同一省份会按接入大区被拆成互不相通的多个堂）；
+  //           未选/全球大区 → 按我的时区就近接入
+  const wantsProvince = !!myHall.region && !GLOBAL_REGIONS.includes(myHall.region);
+  const wantNode = wantsProvince ? provinceHub : (myHall.region || mine);
+  const target = endpoints[wantNode];
+  const needJump = target && /^https?:\/\//.test(target) && !target.startsWith(location.origin);
+  if (needJump) {
+    const url = target.replace(/\/$/, '') + '/' + (location.search || '');
+    if (sessionStorage.getItem('yst_redirect_to') !== url) { // 同一目标只跳一次，防循环
+      sessionStorage.setItem('yst_redirect_to', url);
+      location.replace(url);
+      return;
+    }
   }
   if (line) {
-    const same = mine === selfRegion;
-    line.textContent = same
-      ? `山门 · ${REGION_NAMES[selfRegion] || selfRegion}（已按你的时区自动接入）`
-      : `此山门在${REGION_NAMES[selfRegion] || selfRegion} · 你的时区最近是${REGION_NAMES[mine] || mine}`;
+    const prov = wantsProvince ? regionById(myHall.region) : null;
+    if (prov) {
+      line.textContent = `山门 · ${prov.name}省堂 · 省堂枢纽 ${REGION_NAMES[provinceHub] || provinceHub}`;
+    } else {
+      const same = mine === selfRegion;
+      line.textContent = same
+        ? `山门 · ${REGION_NAMES[selfRegion] || selfRegion}（已按你的时区自动接入）`
+        : `此山门在${REGION_NAMES[selfRegion] || selfRegion} · 你的时区最近是${REGION_NAMES[mine] || mine}`;
+    }
   }
 })();
 
