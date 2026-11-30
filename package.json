@@ -4,8 +4,12 @@
   "private": true,
   "description": "云水堂——道佛共处一堂的在线静修之所",
   "type": "commonjs",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "dev": "node server.js"
   },
   "dependencies": {
     "ws": "^8.23.0"

@@ -80,4 +80,48 @@ public/js/vendor/    Three.js 0.180.0 本地依赖（three.module.js + three.cor
 
 ## 部署到公网
 
-任何支持 WebSocket 的 Node 主机都能跑（Render / Railway / Fly.io / 自有 VPS，多区域见上文）。若套 HTTPS，客户端会自动使用 wss://。
+**⚠️ GitHub Pages 不适用**：本项目需要常驻 Node 进程承载 WebSocket 多人同步，Pages 只能托管静态文件（打开能看到场景，但无法与人共处）。
+
+仓库已内置三种部署方式。
+
+### 1. Docker（任意支持 WebSocket 的主机 / VPS）
+
+```bash
+docker build -t yunshui-tang .
+docker run -d -p 8923:8923 \
+  -e REGION=apac -e CAP=120 \
+  -v yunshui_data:/data -e MERIT_FILE=/data/merit.json \
+  --name yunshui-tang yunshui-tang
+```
+
+镜像基于 `node:22-alpine`，非 root 运行，内置 `/api/regions` 健康检查。
+
+### 2. Fly.io（推荐：可多区域，配合上文全球部署）
+
+```bash
+fly launch --no-deploy --copy-config     # 改 fly.toml 里的 app 名
+fly volumes create yunshui_data --size 1 --region sin
+fly deploy
+```
+
+`fly.toml` 已预设：常驻不停机（长连接）、`shared-cpu-1x / 256MB`、新加坡区域、volume 挂 `/data` 保存功德。多区域复制时每份设不同 `REGION`，并把入口互相登记进 `REGIONS`。
+
+### 3. Render（最省事）
+
+控制台 → **New → Blueprint** → 选本仓库，`render.yaml` 自动创建服务（新加坡、免费档）。
+
+注意：Render 免费档无持久磁盘，重启/重部署后**全堂功德归零**；需长期保留请升级带 Disk 的套餐并设 `MERIT_FILE=/data/merit.json`。
+
+### 环境变量
+
+| 变量 | 说明 | 缺省 |
+|---|---|---|
+| `PORT` | 监听端口（平台通常自动注入） | 8923 |
+| `REGION` | 本节点所属全球大区 | apac |
+| `CAP` | 每院限员 | 120 |
+| `REGIONS` | 全球区域入口表，如 `apac,na=https://na.x.com` | 只有本区域 |
+| `MERIT_FILE` | 功德落盘路径 | `./merit.json` |
+
+### 持续集成
+
+`.github/workflows/smoke.yml` 在每次 push/PR 时：语法检查 → 启动服务 → 请求 `/api/regions`、`/api/hall`、首页 → 完成一次真实 WebSocket 握手并校验 `init` 回包。

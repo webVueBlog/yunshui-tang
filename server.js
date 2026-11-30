@@ -74,7 +74,8 @@ const users = new Map(); // id -> { ws, poolKey, region, roomId, inst, name, x, 
 let nextId = 1;
 
 // 功德持久化（按 区:堂 分开；兼容两代旧格式）
-const MERIT_FILE = path.join(__dirname, 'merit.json');
+// MERIT_FILE 可指向数据卷（如容器内 /data/merit.json），缺省写在项目目录
+const MERIT_FILE = process.env.MERIT_FILE || path.join(__dirname, 'merit.json');
 try {
   const saved = JSON.parse(fs.readFileSync(MERIT_FILE, 'utf8'));
   if (typeof saved.totalMerit === 'number') {

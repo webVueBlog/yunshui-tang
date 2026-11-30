@@ -1,0 +1,41 @@
+# 云水堂 · Fly.io 部署配置
+# 用法：
+#   fly launch --no-deploy --copy-config   # 首次，按提示改 app 名
+#   fly volumes create yunshui_data --size 1 --region sin
+#   fly deploy
+app = "yunshui-tang"
+primary_region = "sin"          # 亚太（新加坡）；其他区域见 README 的全球部署
+kill_signal = "SIGINT"
+kill_timeout = "5s"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  PORT = "8923"
+  REGION = "apac"                # 本节点所属全球大区
+  CAP = "120"                    # 每院限员
+  MERIT_FILE = "/data/merit.json" # 与下面的 volume 对应
+
+[http_service]
+  internal_port = 8923
+  force_https = true
+  # 多人长连接需要常驻，不自动停机
+  auto_stop_machines = false
+  auto_start_machines = true
+  min_machines_running = 1
+
+[[http_service.checks]]
+  interval = "30s"
+  timeout = "3s"
+  grace_period = "10s"
+  method = "GET"
+  path = "/api/regions"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"
+
+[[mounts]]
+  source = "yunshui_data"
+  destination = "/data"
