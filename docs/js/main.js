@@ -224,6 +224,7 @@ function removeOther(id) {
 const onlineEl = document.getElementById('online');
 const modeTag = document.getElementById('mode-tag');
 let userCount = 0;
+let soloHinted = false;
 
 const net = new Net({
   onInit(msg) {
@@ -331,6 +332,15 @@ const net = new Net({
     userCount = 0;
     for (const id of [...others.keys()]) removeOther(id);
     updateOnlineChip(true);
+    // 静态托管（如 GitHub Pages）首次进入：说明能玩什么、缺什么
+    if (!myHall.room) {
+      const r = regionById(myHall.region);
+      document.getElementById('hall-chip').textContent = `${r ? r.name + ' · ' : ''}单机预览`;
+    }
+    if (!soloHinted) {
+      soloHinted = true;
+      toast('单机预览 · 多人共处需部署服务端', 4200);
+    }
   },
 });
 
