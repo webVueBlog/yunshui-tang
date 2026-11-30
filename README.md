@@ -147,6 +147,13 @@ fly deploy
 | `REGIONS` | 全球区域入口表，如 `apac,na=https://na.x.com` | 只有本区域 |
 | `MERIT_FILE` | 功德落盘路径 | `./merit.json` |
 
-### 持续集成
+### 冒烟测试
 
-`.github/workflows/smoke.yml` 在每次 push/PR 时：语法检查 → 启动服务 → 请求 `/api/regions`、`/api/hall`、首页 → 完成一次真实 WebSocket 握手并校验 `init` 回包。
+```bash
+bash scripts/smoke.sh          # 默认端口 8931
+bash scripts/smoke.sh 9000     # 指定端口
+```
+
+检查项：语法 → 启动服务 → `/api/regions` → `/api/hall?region=guangdong` → 首页 200 → **真实 WebSocket 握手并校验 `init` 回包**。退出码非 0 即失败，可直接接进任何 CI。
+
+> 想用 GitHub Actions 跑同一个脚本？需要给 gh token 补 `workflow` 权限（`gh auth refresh -s workflow`）后把 workflow 文件加入仓库；脚本本身已就绪，接入只需几行 YAML。
