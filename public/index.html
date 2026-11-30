@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#15130f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="云水堂">
+<meta name="description" content="云水堂——道佛共处一堂的在线静修之所。上香、敲木鱼、叩拜、放天灯，与各地香客静默共处。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d0c0a'/%3E%3Ccircle cx='32' cy='32' r='19' fill='none' stroke='%23d8b878' stroke-width='4' stroke-dasharray='96 24'/%3E%3C/svg%3E">
+<title>云水堂 · 在线静修</title>
+<style>
+  :root {
+    --paper: #efe7d6;
+    --ink: #2b2118;
+    --lacquer: #3a1f18;
+    --gold: #d8b878;
+    --cinnabar: #b03a2e;
+    --mist: rgba(239, 231, 214, 0.72);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; overflow: hidden; background: #0d0c0a; }
+  body {
+    font-family: "Songti SC", "STSong", "Noto Serif SC", "STKaiti", "KaiTi", serif;
+    color: var(--paper);
+    user-select: none;
+  }
+  #scene { position: fixed; inset: 0; display: block; }
+
+  /* ---------- 顶部信息 ---------- */
+  #hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
+  .chips { position: absolute; display: flex; flex-direction: column; gap: 8px; }
+  .chips.left { top: max(14px, env(safe-area-inset-top)); left: 14px; }
+  .chips.right { top: max(14px, env(safe-area-inset-top)); right: 14px; align-items: flex-end; }
+  .chip {
+    background: rgba(20, 16, 12, 0.55);
+    border: 1px solid rgba(216, 184, 120, 0.35);
+    border-radius: 6px;
+    padding: 7px 12px;
+    font-size: 13px;
+    letter-spacing: 1px;
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    display: flex; align-items: baseline; gap: 8px;
+  }
+  .chip b { font-size: 17px; color: var(--gold); font-weight: 600; }
+  .chip--action { font-family: inherit; color: var(--paper); cursor: pointer; text-align: left; pointer-events: auto; }
+  .chip .tag { font-size: 11px; color: rgba(239, 231, 214, 0.55); }
+  .chip.dim { opacity: 0.5; }
+
+  /* 匾额标题 */
+  #plaque {
+    position: absolute; top: max(12px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+    text-align: center;
+  }
+  #plaque h1 {
+    font-size: 21px; font-weight: 500; letter-spacing: 8px; text-indent: 8px;
+    color: var(--gold);
+    border-top: 1px solid rgba(216, 184, 120, 0.5);
+    border-bottom: 1px solid rgba(216, 184, 120, 0.5);
+    padding: 6px 18px;
+    background: rgba(26, 15, 11, 0.5);
+  }
+  #plaque p { margin-top: 5px; font-size: 11px; letter-spacing: 4px; color: rgba(239, 231, 214, 0.5); }
+
+  /* ---------- 动作栏 ---------- */
+  #actions {
+    position: absolute; bottom: max(16px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
+    display: flex; gap: 10px; pointer-events: auto;
+    flex-wrap: wrap; justify-content: center; max-width: 94vw;
+  }
+  .act {
+    min-width: 72px; padding: 10px 12px 8px;
+    background: rgba(26, 18, 13, 0.72);
+    border: 1px solid rgba(216, 184, 120, 0.4);
+    border-radius: 8px;
+    color: var(--paper);
+    font-family: inherit; font-size: 14px; letter-spacing: 2px;
+    cursor: pointer; text-align: center;
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    transition: transform 0.12s ease, background 0.12s ease, border-color 0.12s ease;
+  }
+  .act small { display: block; margin-top: 3px; font-size: 10px; color: rgba(216, 184, 120, 0.7); letter-spacing: 1px; }
+  .act:hover { background: rgba(58, 31, 24, 0.85); border-color: var(--gold); }
+  .act:active { transform: scale(0.94); }
+  .act:disabled { opacity: 0.45; cursor: default; }
+  .act.on { border-color: var(--gold); background: rgba(58, 31, 24, 0.9); }
+
+  #hint {
+    position: absolute; bottom: max(74px, calc(env(safe-area-inset-bottom) + 74px)); left: 50%; transform: translateX(-50%);
+    font-size: 11px; letter-spacing: 3px; color: rgba(239, 231, 214, 0.62); white-space: nowrap;
+  }
+
+  /* ---------- 功德飘字 ---------- */
+  .merit-float {
+    position: absolute; font-size: 15px; color: var(--gold); letter-spacing: 2px;
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8);
+    animation: floatUp 1.4s ease-out forwards; pointer-events: none;
+    transform: translate(-50%, -50%);
+  }
+  @keyframes floatUp {
+    0% { opacity: 0; margin-top: 0; } 15% { opacity: 1; }
+    100% { opacity: 0; margin-top: -60px; }
+  }
+
+  /* ---------- 许愿灯 ---------- */
+  #wish-mask {
+    position: fixed; inset: 0; background: rgba(8, 6, 4, 0.6);
+    display: none; align-items: center; justify-content: center; z-index: 20;
+    backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+  }
+  #wish-mask.show { display: flex; }
+  #wish {
+    width: min(340px, 86vw);
+    background: linear-gradient(180deg, #241a12, #1a120c);
+    border: 1px solid rgba(216, 184, 120, 0.5);
+    border-radius: 10px; padding: 26px 24px 22px; text-align: center;
+  }
+  #wish h2 { font-size: 17px; font-weight: 500; letter-spacing: 5px; color: var(--gold); }
+  #wish p { margin: 10px 0 18px; font-size: 12px; line-height: 1.9; color: rgba(239, 231, 214, 0.6); letter-spacing: 1px; }
+  #wish input {
+    width: 100%; padding: 11px 12px; font-size: 15px; letter-spacing: 2px; text-align: center;
+    font-family: inherit; color: var(--paper);
+    background: rgba(0, 0, 0, 0.3); border: 1px solid rgba(216, 184, 120, 0.35); border-radius: 6px;
+  }
+  #wish input:focus { border-color: var(--gold); }
+  #wish .row { margin-top: 16px; display: flex; gap: 10px; }
+  #wish button {
+    flex: 1; padding: 11px 0; font-family: inherit; font-size: 14px; letter-spacing: 3px; cursor: pointer;
+    border-radius: 6px; border: 1px solid rgba(216, 184, 120, 0.4);
+    background: transparent; color: var(--paper);
+  }
+  #wish button.primary { background: rgba(176, 58, 46, 0.85); border-color: var(--cinnabar); }
+  #wish button:hover { border-color: var(--gold); }
+
+  /* ---------- 静坐呼吸引导 ---------- */
+  #breath {
+    position: fixed; bottom: 150px; left: 50%; transform: translateX(-50%);
+    width: 120px; height: 120px; display: none; align-items: center; justify-content: center;
+    pointer-events: none; z-index: 15;
+  }
+  #breath.show { display: flex; }
+  #breath-ring {
+    position: absolute; inset: 0; border-radius: 50%;
+    border: 1px solid rgba(216, 184, 120, 0.55);
+    background: radial-gradient(circle, rgba(216, 184, 120, 0.12), rgba(216, 184, 120, 0) 70%);
+    transform: scale(0.55);
+    transition: transform 4s ease-in-out;
+  }
+  #breath-label {
+    font-size: 13px; letter-spacing: 5px; color: rgba(239, 231, 214, 0.8);
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+  }
+
+  /* ---------- 有人入堂：边缘金光 ---------- */
+  #edge-flash {
+    position: fixed; inset: 0; pointer-events: none; z-index: 25; opacity: 0;
+    box-shadow: inset 0 0 90px rgba(216, 184, 120, 0.35);
+    transition: opacity 0.9s ease;
+  }
+  #edge-flash.on { opacity: 1; transition: opacity 0.15s ease; }
+
+  /* ---------- 轻提示 ---------- */
+  #toast {
+    position: fixed; top: max(64px, calc(env(safe-area-inset-top) + 64px)); left: 50%; transform: translateX(-50%);
+    background: rgba(20, 16, 12, 0.78); border: 1px solid rgba(216, 184, 120, 0.4);
+    border-radius: 6px; padding: 9px 18px; font-size: 13px; letter-spacing: 2px;
+    opacity: 0; transition: opacity 0.4s ease; pointer-events: none; z-index: 30;
+    max-width: 86vw; text-align: center;
+  }
+  #toast.show { opacity: 1; }
+
+  /* ---------- 山门选堂 ---------- */
+  #hall-picker {
+    display: flex; gap: 10px; flex-wrap: wrap; justify-content: center;
+    max-width: min(420px, 88vw);
+  }
+  .hall {
+    padding: 9px 16px; font-size: 14px; letter-spacing: 2px;
+    color: var(--paper); text-decoration: none; cursor: pointer;
+    background: rgba(26, 18, 13, 0.6);
+    border: 1px solid rgba(216, 184, 120, 0.35); border-radius: 6px;
+    font-family: inherit;
+  }
+  .hall:hover { border-color: var(--gold); background: rgba(58, 31, 24, 0.8); }
+  .hall.primary { border-color: rgba(216, 184, 120, 0.7); color: var(--gold); }
+  #region-line { font-size: 11px; letter-spacing: 2px; color: rgba(216, 184, 120, 0.5); }
+  #region-picker {
+    display: flex; flex-wrap: wrap; gap: 8px; justify-content: center;
+    max-width: min(560px, 92vw); max-height: 168px; overflow-y: auto; padding: 2px;
+  }
+  .zone { border: 1px solid rgba(216, 184, 120, 0.22); border-radius: 8px; overflow: hidden; }
+  .zone summary {
+    padding: 6px 12px; font-size: 12px; letter-spacing: 2px; cursor: pointer;
+    color: rgba(216, 184, 120, 0.8); list-style: none; user-select: none;
+  }
+  .zone summary::before { content: '· '; }
+  .zone[open] summary { color: var(--gold); border-bottom: 1px solid rgba(216, 184, 120, 0.2); }
+  .zone-items { display: flex; flex-wrap: wrap; gap: 5px; padding: 8px 10px; max-width: 240px; }
+  .hall.small { padding: 5px 10px; font-size: 12px; letter-spacing: 1px; border-radius: 5px; }
+
+  /* 开场遮罩：进入即静 */
+  #enter {
+    position: fixed; inset: 0; z-index: 40;
+    background: radial-gradient(ellipse at center, #17130e 0%, #0a0806 75%);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+    transition: opacity 0.9s ease; cursor: pointer;
+  }
+  #enter.hide { opacity: 0; pointer-events: none; }
+  #enter .enter-title { font-size: 34px; font-weight: 400; letter-spacing: 14px; text-indent: 14px; color: var(--gold); }
+  #enter .line { width: 120px; height: 1px; background: linear-gradient(90deg, transparent, rgba(216, 184, 120, 0.7), transparent); }
+  #enter p { font-size: 13px; letter-spacing: 6px; color: rgba(239, 231, 214, 0.55); }
+  #enter small { font-size: 11px; letter-spacing: 3px; color: rgba(216, 184, 120, 0.55); animation: breathe 2.4s ease-in-out infinite; }
+  @keyframes breathe { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+
+  button:focus-visible, a:focus-visible, input:focus-visible, summary:focus-visible {
+    outline: 2px solid var(--gold); outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  }
+
+  @media (max-width: 640px) {
+    #plaque h1 { font-size: 16px; letter-spacing: 5px; padding: 5px 12px; }
+    #actions { gap: 7px; }
+    .act { flex: 1 1 28%; min-width: 0; padding: 10px 4px 8px; font-size: 13px; letter-spacing: 1px; }
+    .act small { display: none; }
+    .chip { font-size: 12px; padding: 6px 10px; }
+    #hint { display: none; }
+    #breath { bottom: 130px; width: 96px; height: 96px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="scene" aria-label="云水堂三维静修场景">您的浏览器不支持三维场景，请使用较新的浏览器。</canvas>
+
+<div id="hud">
+  <div class="chips left">
+    <div class="chip"><span>我的功德</span><b id="merit-mine">0</b></div>
+    <div class="chip"><span>全堂功德</span><b id="merit-all">0</b><span class="tag" id="mode-tag" style="display:none">·</span></div>
+  </div>
+  <div class="chips right">
+    <button type="button" class="chip chip--action" id="hall-chip">山门</button>
+    <div class="chip" aria-live="polite"><span id="online">静候有缘</span></div>
+    <button type="button" class="chip chip--action" id="btn-mute" aria-pressed="false">音效 <span id="mute-state">开</span></button>
+  </div>
+  <div id="plaque">
+    <h1>云 水 堂</h1>
+    <p>道佛一堂 · 静默共处</p>
+  </div>
+  <div id="hint">轻点地面行走 · 亦可用方向键 · 入堂即静，无需言语</div>
+  <div id="actions">
+    <button class="act" data-act="muyu">敲木鱼<small>功德 +1</small></button>
+    <button class="act" data-act="qing">击磬<small>功德 +2</small></button>
+    <button class="act" data-act="incense">上香<small>功德 +3</small></button>
+    <button class="act" data-act="bow">叩拜<small>功德 +2</small></button>
+    <button class="act" data-act="sit">静坐<small>观呼吸</small></button>
+    <button class="act" data-act="lantern">放天灯<small>许愿</small></button>
+  </div>
+</div>
+
+<div id="wish-mask">
+  <div id="wish" role="dialog" aria-modal="true" aria-labelledby="wish-title">
+    <h2 id="wish-title">一盏天灯</h2>
+    <p>写下心愿，随灯升空。<br>灯会载着它，替你留在这一夜。</p>
+    <input id="wish-text" maxlength="12" placeholder="心愿（十二字以内）" autocomplete="off" aria-label="心愿内容，十二字以内">
+    <div class="row">
+      <button id="wish-cancel">再想想</button>
+      <button id="wish-release" class="primary">放 灯</button>
+    </div>
+  </div>
+</div>
+
+<div id="breath" aria-hidden="true">
+  <div id="breath-ring"></div>
+  <span id="breath-label">吸</span>
+</div>
+<div id="edge-flash" aria-hidden="true"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<div id="enter">
+  <p class="enter-title">云水堂</p>
+  <div class="line"></div>
+  <p id="enter-poem">青山无一尘，青天无一云</p>
+  <div class="line"></div>
+  <div id="hall-picker">
+    <a class="hall" href="/?room=lianhua">莲花堂</a>
+    <a class="hall" href="/?room=qingyun">青云堂</a>
+    <a class="hall" href="/?room=mingxin">明心堂</a>
+    <button type="button" class="hall primary" id="hall-auto">随缘入堂</button>
+  </div>
+  <div id="region-picker"></div>
+  <p id="region-line">山门探测中…</p>
+  <small>轻触任意处，入堂静坐</small>
+</div>
+
+<script type="importmap">
+{ "imports": { "three": "./js/vendor/three.module.js" } }
+</script>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>
