@@ -61,7 +61,7 @@ export const REGIONS = [
   { id: 'sichuan',    name: '四川',   zone: 'southwest', scenery: 'mountain', landmark: { type: 'mount',   name: '峨眉山' } },
   { id: 'guizhou',    name: '贵州',   zone: 'southwest', scenery: 'mountain', landmark: { type: 'mount',   name: '黄果树' } },
   { id: 'yunnan',     name: '云南',   zone: 'southwest', scenery: 'highland', landmark: { type: 'mount',   name: '玉龙雪山' } },
-  { id: 'xizang',     name: '西藏',   zone: 'southwest', scenery: 'highland', landmark: { type: 'palace',  name: '布达拉宫' } },
+  { id: 'xizang',     name: '西藏',   zone: 'southwest', scenery: 'highland', landmark: { type: 'potala',  name: '布达拉宫' } },
   // —— 西北 ——
   { id: 'shaanxi',    name: '陕西',   zone: 'northwest', scenery: 'desert',   landmark: { type: 'pagoda',  name: '大雁塔' } },
   { id: 'gansu',      name: '甘肃',   zone: 'northwest', scenery: 'desert',   landmark: { type: 'palace',  name: '嘉峪关' } },

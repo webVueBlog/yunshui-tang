@@ -62,18 +62,25 @@ export function buildScene(THREE, theme = { scenery: 'default', landmark: null }
   scene.add(step);
 
   // ---------- 后墙 + 月洞门 ----------
-  const wallMat = new THREE.MeshStandardMaterial({ color: 0x46403a, roughness: 0.95 });
-  const R = 2.2, CY = 3.4; // 洞半径与圆心高
-  [
-    [-4.6, 4.0, 1.2, 4.8, 8],   // 左段 (x中心, x宽, y中心, y高, z厚)
-    [4.6, 4.0, 1.2, 4.8, 8],    // 右段
-    [0, 4.4, 6.8, 2.4, 4.4],    // 洞上方
-    [0, 4.4, 0.6, 1.2, 4.4],    // 洞下方
-  ].forEach(([cx, w, cy, h, d]) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.5), wallMat);
-    m.position.set(cx, cy, -7.5);
-    scene.add(m);
+  // 用带圆孔的整体墙面（四块方板拼接会在圆洞四角漏出天空）
+  const wallMat = new THREE.MeshStandardMaterial({
+    color: 0x46403a, roughness: 0.95, side: THREE.DoubleSide,
   });
+  const R = 2.2, CY = 3.4; // 洞半径与圆心高
+  {
+    const wallShape = new THREE.Shape();
+    wallShape.moveTo(-6.6, -1.2);
+    wallShape.lineTo(6.6, -1.2);
+    wallShape.lineTo(6.6, 8.0);
+    wallShape.lineTo(-6.6, 8.0);
+    wallShape.closePath();
+    const hole = new THREE.Path();
+    hole.absarc(0, CY, R, 0, Math.PI * 2, true);
+    wallShape.holes.push(hole);
+    const wall = new THREE.Mesh(new THREE.ShapeGeometry(wallShape, 40), wallMat);
+    wall.position.set(0, 0, -7.5);
+    scene.add(wall);
+  }
   // 月洞门木质圆框
   const ring = new THREE.Mesh(
     new THREE.TorusGeometry(R + 0.06, 0.11, 10, 48),
@@ -482,6 +489,10 @@ function makeBackdropTexture(theme) {
   P.ground = lighten(P.ground, 0.14);
 
   const [c, g] = makeCanvas(1024, 512);
+  // ── 月洞门可见窗（务必把景画在这里） ──
+  // 背景板 44×22 位于 z=-14，洞半径 2.2 位于 z=-7.5，相机 z=12.8；
+  // 换算后只有画卷中心 (512,316)、半径约 66px 的圆能透出来。
+  const WIN = { cx: 512, cy: 316, r: 66 };
   // 天空
   const sky = g.createLinearGradient(0, 0, 0, 512);
   sky.addColorStop(0, P.sky[0]); sky.addColorStop(0.55, P.sky[1]); sky.addColorStop(1, P.sky[2]);
@@ -495,23 +506,24 @@ function makeBackdropTexture(theme) {
     g.fillRect(Math.random() * 1024, Math.random() * 240, 1.5, 1.5);
   }
   g.globalAlpha = 1;
-  // 月与晕（居中：月洞门正对处才看得见）
+  // 月与晕（落在可见窗左上）
   if (P.moon) {
-    const moon = g.createRadialGradient(545, 150, 10, 545, 150, 150);
+    const mx = WIN.cx - 40, my = WIN.cy - 38;
+    const moon = g.createRadialGradient(mx, my, 8, mx, my, 46);
     moon.addColorStop(0, `rgba(238,228,204,${0.95 * P.moon})`);
     moon.addColorStop(0.3, `rgba(238,228,204,${0.4 * P.moon})`);
     moon.addColorStop(1, 'rgba(238,228,204,0)');
     g.fillStyle = moon;
-    g.fillRect(385, 10, 320, 290);
+    g.fillRect(mx - 46, my - 46, 92, 92);
     g.fillStyle = '#f0e8d2';
-    g.beginPath(); g.arc(545, 150, 34, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(mx, my, 15, 0, Math.PI * 2); g.fill();
   }
 
-  // 远山（沙漠=平缓沙丘 / 草原=极低地平 / 高原雪山=高耸）
+  // 远山（地平线压在可见窗下半部；沙漠=平缓沙丘 / 草原=极低地平 / 高原雪山=高耸）
   const layers = [
-    { color: P.hills[0], base: 330 - (P.hillAmp - 62) * 0.4, amp: P.hillAmp * 0.9 },
-    { color: P.hills[1], base: 392, amp: P.hillAmp },
-    { color: P.hills[2], base: 452, amp: P.hillAmp * 0.8 },
+    { color: P.hills[0], base: WIN.cy + 18, amp: P.hillAmp * 0.85 },
+    { color: P.hills[1], base: WIN.cy + 34, amp: P.hillAmp },
+    { color: P.hills[2], base: WIN.cy + 50, amp: P.hillAmp * 0.8 },
   ];
   const ridgeFn = S === 'desert' || S === 'grass'
     ? (x, b, a, seed) => b - (Math.sin(x * 0.004 + seed) * 0.5 + 0.5) * a - Math.sin(x * 0.013 + seed * 2) * a * 0.15
@@ -540,92 +552,122 @@ function makeBackdropTexture(theme) {
     }
   }
 
-  // —— 场景带专属中景（画在门洞视野带 y≈300~450 内） ——
+  // —— 场景带专属中景（全部画在可见窗内：y ≈ 250~382） ——
   if (P.river) { // 江南：河道如镜
     g.fillStyle = '#233a46';
     g.beginPath();
-    g.moveTo(0, 412);
-    for (let x = 0; x <= 1024; x += 32) g.lineTo(x, 412 + Math.sin(x * 0.01) * 7);
+    g.moveTo(0, WIN.cy + 28);
+    for (let x = 0; x <= 1024; x += 32) g.lineTo(x, WIN.cy + 28 + Math.sin(x * 0.01) * 5);
     g.lineTo(1024, 512); g.lineTo(0, 512);
     g.fill();
     g.fillStyle = '#1a2b38';
     g.beginPath();
-    for (let x = 0; x <= 1024; x += 32) g.lineTo(x, 426 + Math.sin(x * 0.01) * 7);
+    for (let x = 0; x <= 1024; x += 32) g.lineTo(x, WIN.cy + 40 + Math.sin(x * 0.01) * 5);
     g.lineTo(1024, 512); g.lineTo(0, 512);
     g.fill();
   }
   if (P.sea) { // 海岸：海平线 + 波光
-    g.fillStyle = '#2e4a56';
-    g.fillRect(0, 402, 1024, 110);
-    g.strokeStyle = 'rgba(200,220,230,0.3)';
-    g.lineWidth = 1.6;
-    for (let i = 0; i < 12; i++) {
-      const y = 412 + i * 7;
+    g.fillStyle = '#263d49';
+    g.fillRect(0, WIN.cy + 24, 1024, 512 - WIN.cy - 24);
+    g.strokeStyle = 'rgba(200,220,230,0.32)';
+    g.lineWidth = 1.4;
+    for (let i = 0; i < 9; i++) {
+      const y = WIN.cy + 32 + i * 6;
       g.beginPath();
-      g.moveTo(440 + (i % 3) * 40, y);
-      g.lineTo(440 + (i % 3) * 40 + 24 + (i * 7) % 30, y);
+      g.moveTo(WIN.cx - 52 + (i % 3) * 22, y);
+      g.lineTo(WIN.cx - 52 + (i % 3) * 22 + 20 + (i * 7) % 22, y);
       g.stroke();
     }
   }
-  if (P.camels) { // 大漠：驼队（门洞可见区）
+  if (P.camels) { // 大漠：驼队
     g.fillStyle = '#171009';
-    for (let i = 0; i < 5; i++) {
-      const x = 452 + i * 24, y = 434 - (i % 2) * 2;
-      g.fillRect(x, y, 10, 3);
-      g.beginPath(); g.arc(x + 3, y - 2, 2.4, 0, Math.PI * 2); g.arc(x + 7, y - 2, 2.4, 0, Math.PI * 2); g.fill();
-      g.fillRect(x + 4, y - 7, 1.6, 5);
+    const by = WIN.cy + 44;
+    for (let i = 0; i < 4; i++) {
+      const x = WIN.cx - 46 + i * 20, y = by - (i % 2) * 2;
+      g.fillRect(x, y, 8, 2.6);
+      g.beginPath(); g.arc(x + 2.6, y - 2, 2, 0, Math.PI * 2); g.arc(x + 6, y - 2, 2, 0, Math.PI * 2); g.fill();
+      g.fillRect(x + 3.4, y - 6, 1.4, 4);
     }
   }
-  if (P.yurts) { // 草原：蒙古包（门洞可见区）
+  if (P.yurts) { // 草原：蒙古包
     g.fillStyle = '#1a2a2a';
-    for (const [x, s] of [[470, 0.9], [512, 0.65], [548, 1.05]]) {
+    const by = WIN.cy + 44;
+    for (const [dx, s] of [[-34, 0.9], [-4, 0.62], [26, 1.0]]) {
+      const x = WIN.cx + dx, r = 11 * s;
       g.beginPath();
-      g.arc(x, 434, 13 * s, Math.PI, 0);
-      g.lineTo(x + 13 * s, 434);
+      g.arc(x, by, r, Math.PI, 0);
+      g.lineTo(x + r, by);
       g.closePath();
       g.fill();
-      g.fillRect(x - 2 * s, 428, 4 * s, 6 * s);
+      g.fillRect(x - 1.6 * s, by - 6 * s, 3.2 * s, 6 * s);
     }
   }
-  if (P.firs) { // 雪原：雪松排（门洞可见区）
+  if (P.firs) { // 雪原：雪松排
     g.fillStyle = '#0e1520';
-    for (let i = 0; i < 8; i++) {
-      const x = 442 + i * 22 + (i % 3) * 6, h = 24 + (i % 4) * 6;
+    const by = WIN.cy + 44;
+    for (let i = 0; i < 7; i++) {
+      const x = WIN.cx - 48 + i * 15 + (i % 3) * 4, h = 18 + (i % 4) * 5;
       g.beginPath();
-      g.moveTo(x, 434); g.lineTo(x + 6, 434 - h); g.lineTo(x + 12, 434);
+      g.moveTo(x, by); g.lineTo(x + 4.6, by - h); g.lineTo(x + 9.2, by);
       g.closePath(); g.fill();
     }
   }
-  if (P.flags) { // 高原：经幡（门洞可见区）
-    g.strokeStyle = '#3a2a20'; g.lineWidth = 2;
-    g.beginPath(); g.moveTo(466, 434); g.lineTo(482, 388); g.moveTo(592, 434); g.lineTo(578, 392); g.stroke();
+  if (P.flags) { // 高原：经幡（缩小，别抢地标）
+    const by = WIN.cy + 44;
+    g.strokeStyle = '#3a2a20'; g.lineWidth = 1.6;
+    g.beginPath();
+    g.moveTo(WIN.cx - 40, by); g.lineTo(WIN.cx - 31, by - 30);
+    g.moveTo(WIN.cx + 40, by); g.lineTo(WIN.cx + 32, by - 28);
+    g.stroke();
     const colors = ['#7a3030', '#7a6a30', '#30705a', '#30406a', '#6a3070'];
     colors.forEach((col, i) => {
       g.fillStyle = col;
-      g.fillRect(468 + i * 2.4, 392 + i * 7, 12, 7);
+      g.fillRect(WIN.cx - 39 + i * 1.8, by - 28 + i * 5.2, 8, 5);
     });
   }
-  if (P.skylineBg) { // 都市：远景楼群
-    g.fillStyle = '#0e1219';
-    for (let i = 0; i < 16; i++) {
-      const w = 24 + (i * 13) % 30, h = 60 + ((i * 37) % 90), x = 120 + i * 52;
-      g.fillRect(x, 440 - h, w, h);
-      g.fillStyle = 'rgba(217,176,106,0.5)';
-      for (let wy = 440 - h + 8; wy < 432; wy += 12) {
-        for (let wx = x + 4; wx < x + w - 5; wx += 9) {
-          if ((wx + wy + i) % 3 !== 0) g.fillRect(wx, wy, 3, 5);
+  if (P.skylineBg) { // 都市：远景楼群（压暗压低，别糊成一片灯点）
+    const by = WIN.cy + 50;
+    for (let i = 0; i < 11; i++) {
+      const w = 10 + (i * 13) % 12, h = 16 + ((i * 37) % 30), x = WIN.cx - 60 + i * 11;
+      g.fillStyle = '#141a24';
+      g.fillRect(x, by - h, w, h);
+      g.fillStyle = 'rgba(217,176,106,0.72)';
+      for (let wy = by - h + 4; wy < by - 3; wy += 7) {
+        for (let wx = x + 2; wx < x + w - 2; wx += 6) {
+          if ((wx + wy + i) % 4 !== 0) g.fillRect(wx, wy, 1.8, 2.6);
         }
       }
-      g.fillStyle = '#0e1219';
     }
   }
 
-  // —— 省级地标剪影 ——
-  if (theme.landmark) drawLandmark(g, theme.landmark);
-
-  // 地面收底
+  // 地面收底（先铺地，再画地标，否则地标的底部会被地面盖掉）
   g.fillStyle = P.ground;
-  g.fillRect(0, 470, 1024, 42);
+  g.fillRect(0, WIN.cy + 46, 1024, 512 - WIN.cy - 46);
+
+  // —— 省级地标剪影（缩放到可见窗内，避免怼满门洞） ——
+  if (theme.landmark) {
+    const LB = WIN.cy + 52; // 地标站在地平线上
+    g.save();
+    g.translate(WIN.cx, LB);
+    g.scale(0.46, 0.46);
+    g.translate(-WIN.cx, -LB);
+    drawLandmark(g, theme.landmark);
+    g.restore();
+    // 地标题名：横排落在地平线下，永远不被圆窗裁切、也保证可读
+    if (theme.landmark.name) {
+      const label = theme.landmark.name;
+      g.font = '13px "STKaiti","KaiTi","Songti SC",serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      const tw = g.measureText(label).width + 12;
+      const ly = WIN.cy + 60; // 地平线下方，避免压住地标本体
+      g.fillStyle = 'rgba(8,12,16,0.5)';
+      g.fillRect(WIN.cx - tw / 2, ly - 9, tw, 18);
+      g.fillStyle = 'rgba(238,210,150,0.96)';
+      g.fillText(label, WIN.cx, ly);
+      g.textBaseline = 'alphabetic';
+    }
+  }
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -636,18 +678,36 @@ function makeBackdropTexture(theme) {
  *  tower 高塔 / pagoda 宝塔 / skyline 楼群 / palace 殿宇 / mount 名山 / bridge 长桥 */
 function drawLandmark(g, lm) {
   const cx = 512, base = 400; // 中央窗（透过月洞门约 x 444~580、y 300~450 可见）
-  g.fillStyle = 'rgba(8,10,14,0.9)';
-  g.strokeStyle = 'rgba(8,10,14,0.9)';
+  // 远景剪影用偏蓝的灰，不要纯黑——纯黑会像一块洞
+  g.fillStyle = 'rgba(24,33,45,0.92)';
+  g.strokeStyle = 'rgba(24,33,45,0.92)';
   switch (lm.type) {
-    case 'tower': { // 细腰高塔 + 天线
+    case 'tower': { // 电视塔：细腰塔身 + 两球（东方明珠/广州塔通用轮廓）
+      // 塔身夜里亮灯，用暖色与蓝灰楼群拉开层次
+      g.fillStyle = 'rgba(120,64,56,0.92)';
+      const top = base - 104, waistY = base - 56, headY = top - 14;
       g.beginPath();
-      g.moveTo(cx - 26, base);
-      g.quadraticCurveTo(cx - 9, base - 78, cx - 4, base - 112);
-      g.lineTo(cx + 4, base - 112);
-      g.quadraticCurveTo(cx + 9, base - 78, cx + 26, base);
-      g.closePath(); g.fill();
-      g.fillRect(cx - 1.5, base - 138, 3, 26);
-      g.beginPath(); g.arc(cx, base - 86, 7, 0, Math.PI * 2); g.arc(cx, base - 110, 4.5, 0, Math.PI * 2); g.fill();
+      g.moveTo(cx - 20, base);
+      g.quadraticCurveTo(cx - 9, waistY, cx - 13, top);   // 左腰线
+      g.lineTo(cx + 13, top);                              // 塔顶
+      g.quadraticCurveTo(cx + 9, waistY, cx + 20, base);   // 右腰线
+      g.closePath();
+      g.fill();
+      // 上下两球（东方明珠的招牌造型）
+      g.beginPath(); g.arc(cx, base - 40, 9, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.arc(cx, base - 78, 6.5, 0, Math.PI * 2); g.fill();
+      // 天线
+      g.fillRect(cx - 1, headY, 2, top - headY);
+      // 塔身灯带
+      g.fillStyle = 'rgba(217,176,106,0.55)';
+      for (let i = 1; i <= 5; i++) {
+        const y = base - i * 17;
+        const w = i < 3 ? 8 + i * 2 : 12 - (i - 3) * 1.5;
+        g.fillRect(cx - w, y, w * 2, 1.6);
+      }
+      // 塔顶航空灯
+      g.fillStyle = 'rgba(255,120,90,0.9)';
+      g.beginPath(); g.arc(cx, headY, 2, 0, Math.PI * 2); g.fill();
       break;
     }
     case 'pagoda': { // 五层宝塔
@@ -665,31 +725,89 @@ function drawLandmark(g, lm) {
       g.fillRect(cx - 1.5, y - 14, 3, 14);
       break;
     }
-    case 'skyline': { // 楼群 + 点灯
-      const hs = [54, 88, 66, 102, 46];
+    case 'skyline': { // 楼群 + 一座带球体的电视塔（东方明珠/维港通用）
+      const hs = [44, 74, 56, 86, 38];
       hs.forEach((h, i) => {
-        const w = 19, x = cx - 50 + i * 23;
+        const w = 16, x = cx - 44 + i * 20;
         g.fillRect(x, base - h, w, h);
-        g.fillStyle = 'rgba(217,176,106,0.55)';
+        g.fillStyle = 'rgba(217,176,106,0.5)';
         for (let wy = base - h + 5; wy < base - 5; wy += 9) {
-          for (let wx = x + 3; wx < x + w - 4; wx += 7) {
-            if ((wx + wy) % 3 !== 0) g.fillRect(wx, wy, 2.5, 4);
+          for (let wx = x + 3; wx < x + w - 4; wx += 6) {
+            if ((wx + wy) % 3 !== 0) g.fillRect(wx, wy, 2.2, 3.4);
           }
         }
-        g.fillStyle = 'rgba(8,10,14,0.9)';
+        g.fillStyle = 'rgba(24,33,45,0.92)';
       });
+      // 电视塔：粗杆 + 两球 + 尖顶（比楼群高，浅一档颜色以区分）
+      g.fillStyle = 'rgba(38,50,66,0.95)';
+      g.fillRect(cx + 30, base - 118, 5, 118);
+      g.beginPath(); g.arc(cx + 32.5, base - 58, 9, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.arc(cx + 32.5, base - 88, 6, 0, Math.PI * 2); g.fill();
+      g.fillRect(cx + 31.5, base - 130, 2, 14);
+      g.fillStyle = 'rgba(255,120,90,0.85)';
+      g.beginPath(); g.arc(cx + 32.5, base - 132, 1.8, 0, Math.PI * 2); g.fill();
+      g.fillStyle = 'rgba(24,33,45,0.92)';
       break;
     }
-    case 'palace': { // 庑殿顶 + 台基
+    case 'palace': { // 中式殿宇：重檐庑殿顶 + 台基 + 两侧配殿
+      g.fillStyle = 'rgba(24,33,45,0.94)';
+      // 主殿身
+      g.fillRect(cx - 34, base - 46, 68, 46);
+      // 重檐：飞檐用贝塞尔挑角
       g.beginPath();
-      g.moveTo(cx - 46, base - 26);
-      g.quadraticCurveTo(cx - 18, base - 30, cx, base - 54);
-      g.quadraticCurveTo(cx + 18, base - 30, cx + 46, base - 26);
-      g.lineTo(cx + 39, base - 19); g.lineTo(cx - 39, base - 19);
+      g.moveTo(cx - 62, base - 44);
+      g.quadraticCurveTo(cx - 40, base - 52, cx - 22, base - 68);
+      g.lineTo(cx + 22, base - 68);
+      g.quadraticCurveTo(cx + 40, base - 52, cx + 62, base - 44);
+      g.quadraticCurveTo(cx + 40, base - 40, cx + 26, base - 40);
+      g.lineTo(cx - 26, base - 40);
+      g.quadraticCurveTo(cx - 40, base - 40, cx - 62, base - 44);
       g.closePath(); g.fill();
-      g.fillRect(cx - 30, base - 19, 60, 19);
-      for (let i = -3; i <= 3; i++) g.fillRect(cx + i * 14 - 3.5, base - 32, 7, 5); // 檐上脊
-      g.fillRect(cx - 52, base - 5, 104, 5); // 台基
+      // 上层檐
+      g.beginPath();
+      g.moveTo(cx - 40, base - 66);
+      g.quadraticCurveTo(cx - 18, base - 74, cx - 6, base - 86);
+      g.lineTo(cx + 6, base - 86);
+      g.quadraticCurveTo(cx + 18, base - 74, cx + 40, base - 66);
+      g.closePath(); g.fill();
+      // 台基与踏道
+      g.fillRect(cx - 52, base - 6, 104, 6);
+      g.fillRect(cx - 10, base - 2, 20, 4);
+      // 两侧配殿
+      g.fillRect(cx - 82, base - 26, 24, 26);
+      g.fillRect(cx + 58, base - 26, 24, 26);
+      // 檐下暖灯
+      g.fillStyle = 'rgba(217,176,106,0.6)';
+      for (let i = -2; i <= 2; i++) g.fillRect(cx + i * 13 - 1, base - 36, 2, 4);
+      break;
+    }
+    case 'potala': { // 布达拉宫：阶梯白宫 + 中央红宫 + 金顶
+      // 三段递升的白宫（夜色里保留一点白墙的层次）
+      g.fillStyle = 'rgba(120,124,122,0.5)';
+      const tiers = [
+        [cx - 74, base - 34, 46],
+        [cx - 30, base - 52, 52],
+        [cx + 20, base - 44, 40],
+      ];
+      for (const [x, y, w] of tiers) g.fillRect(x, y, w, base - y);
+      // 白宫窗洞
+      g.fillStyle = 'rgba(12,18,24,0.8)';
+      for (let r = 0; r < 4; r++) {
+        for (let i = 0; i < 10; i++) {
+          const wx = cx - 70 + i * 15, wy = base - 30 - r * 8;
+          if (wx > cx - 28 && wx < cx + 24) continue;
+          g.fillRect(wx, wy, 3, 4);
+        }
+      }
+      // 中央红宫
+      g.fillStyle = 'rgba(96,42,38,0.88)';
+      g.fillRect(cx - 26, base - 78, 48, 78);
+      g.fillStyle = 'rgba(10,14,18,0.85)';
+      for (let i = 0; i < 4; i++) g.fillRect(cx - 18 + i * 11, base - 66, 3, 5);
+      // 金顶
+      g.fillStyle = 'rgba(222,176,92,0.9)';
+      g.fillRect(cx - 16, base - 84, 28, 6);
+      g.fillRect(cx + 4, base - 90, 10, 6);
       break;
     }
     case 'mount': { // 名山 + 山顶孤松
@@ -721,18 +839,6 @@ function drawLandmark(g, lm) {
       g.globalAlpha = 1;
       break;
     }
-  }
-  // 地标题名（竖排金字，置于窗内侧缘）
-  if (lm.name) {
-    g.fillStyle = 'rgba(238,210,150,0.95)';
-    g.shadowColor = 'rgba(238,210,150,0.8)';
-    g.shadowBlur = 4;
-    g.font = '16px "STKaiti","KaiTi","Songti SC",serif';
-    g.textAlign = 'center';
-    const chars = lm.name.slice(0, 5).split('');
-    const nx = (lm.type === 'skyline' || lm.type === 'mount') ? 452 : 574;
-    chars.forEach((ch, i) => g.fillText(ch, nx, base - 104 + i * 19));
-    g.shadowBlur = 0;
   }
 }
 
